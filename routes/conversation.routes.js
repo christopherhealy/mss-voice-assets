@@ -31,6 +31,7 @@
 // ============================================================
 
 import express from "express";
+import {applyConversationLanguage} from "../conversation/conversationLanguage.js";
 import OpenAI from "openai";
 
 import {
@@ -576,14 +577,8 @@ router.post(
           experienceContext
         );
 
-      const languageName =
-        LIVE_LANGUAGES.get(
-          conversationLanguage
-        );
-
       const instructions =
-        `CURRENT CONVERSATIONAL LANGUAGE: ${languageName} (${conversationLanguage}).\n\n` +
-        authoredInstructions;
+        applyConversationLanguage(authoredInstructions, conversationLanguage);
 
       console.log(
         "CONVERSATION_CONTEXT_LOADED",

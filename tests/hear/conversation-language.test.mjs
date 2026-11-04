@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {applyConversationLanguage} from '../../conversation/conversationLanguage.js';
+for(const [code,name] of Object.entries({en:'English',es:'Spanish',fr:'French',it:'Italian',ko:'Korean'}))test('selected '+name+' applies to an authored Italian opening without changing scenario facts',()=>{const source='You are Chiara, the barista. OPENING: Buongiorno! Mi dica. Price: EUR 3.50.';const result=applyConversationLanguage(source,code);assert.ok(result.includes(source));assert.ok(result.startsWith('CURRENT CONVERSATIONAL LANGUAGE: '+name));assert.ok(result.endsWith('Begin and continue in '+name+'.'));assert.match(result,/including your first greeting/);});
+test('unknown language or missing authored context fails closed',()=>{assert.throws(()=>applyConversationLanguage('facts','de'));assert.throws(()=>applyConversationLanguage('', 'fr'));});
