@@ -148,21 +148,14 @@ async function resolveRuntimeVoiceProfile({
         practiceLanguage,
         genderStyle,
         locale,
+        accent,
       }),
       resolution: "practice_language",
     };
   }
 
-  const legacyCode = await resolveVoiceProfileCode({
-    voiceProfileCode: "",
-    accent,
-    genderStyle,
-  });
-
-  return {
-    voiceProfile: await resolveVoiceProfile(legacyCode),
-    resolution: "legacy_accent",
-  };
+  if(String(accent||'').trim())return {voiceProfile:await resolveDefaultVoiceProfile({practiceLanguage:'en',accent,genderStyle}),resolution:'english_accent'};
+  return {voiceProfile:await resolveDefaultVoiceProfile({practiceLanguage:'en',genderStyle}),resolution:'practice_language'};
 }
 
 // ----------------------------------------------------------
