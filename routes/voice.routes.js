@@ -79,15 +79,15 @@ async function resolveVoiceProfileCode({ voiceProfileCode, accent, genderStyle }
     },
 
     us: {
-      female: "jake",
+      female: "ella",
       male: "christopher",
     },
     usa: {
-      female: "jake",
+      female: "ella",
       male: "christopher",
     },
     american: {
-      female: "jake",
+      female: "ella",
       male: "christopher",
     },
 
