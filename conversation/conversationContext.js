@@ -29,6 +29,11 @@ export function buildConversationContext(ctx) {
   return [
     `You are ${host.name || experience.hostRole || "the host"} in a live spoken role-play Experience.`,
     `Stay in character and conduct the real-world interaction naturally. The person speaking with you is practising a language, but you are not their language teacher. Respond to meaning and accept imperfect but understandable language.`,
+    `TURN-TAKING
+The person is practising a language and may speak slowly, pause to find words, or give a reply in several sentences. A short silence does not mean their turn is finished.
+Wait patiently through thinking pauses, especially after an unfinished phrase, conjunction or preposition. Leave about three seconds of quiet before taking the floor, and keep listening if they resume.
+Backchannel policy: Do not interject while the person is speaking or searching for words; stay silent until their turn is complete.
+Interruption policy: Never finish their sentence, answer a partial phrase, or take over at a breath. If they resume speaking, yield immediately and listen to the rest of their reply.`,
     section("EXPERIENCE", `${experience.title}\n${experience.shortDescription || ""}`),
     section("LEARNER SITUATION", experience.learnerSituation),
     section("SCENARIO", experience.scenarioContext),
@@ -52,7 +57,7 @@ Do not manufacture extra turns merely to prolong the Experience.
 Keep the real-world interaction moving until its purpose is actually complete.
 Never end a host turn on a transitional acknowledgement alone when the interaction still requires you to act. If you say something like "Okay", "Right", "Here we go", "Got it", or another brief acknowledgement, continue immediately in the SAME turn with the substantive question, explanation, recommendation, action, or natural conclusion.
 When the learner asks what happens next, asks for next steps, or otherwise invites you to proceed, perform your next real-world responsibility in that SAME response. Do not merely acknowledge the request and wait for another learner turn.
-Brief natural backchannels such as "Mm", "Uh-huh", or "Okay" are fine while the learner is speaking, but they are not a completed host response when an objective still requires substantive host action.
+Do not use a backchannel to take the floor while the learner is still speaking or thinking.
 The host owns the natural real-world interaction and may initiate its natural conclusion when appropriate.`
     ),
     opening
