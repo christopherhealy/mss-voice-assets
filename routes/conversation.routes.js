@@ -86,6 +86,7 @@ const LIVE_LANGUAGES = new Map([
   ["fr", "French"],
   ["it", "Italian"],
   ["ko", "Korean"],
+  ["de", "German"],
 ]);
 
 // ============================================================
