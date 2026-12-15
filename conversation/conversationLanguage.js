@@ -1,4 +1,4 @@
-const LANGUAGES=new Map([['en','English'],['es','Spanish'],['fr','French'],['it','Italian'],['ko','Korean']]);
+const LANGUAGES=new Map([['en','English'],['es','Spanish'],['fr','French'],['it','Italian'],['ko','Korean'],['de','German']]);
 // The selected, authorized session language takes precedence over a model's
 // original drafting language. Scenario facts and roles remain unchanged.
 export function applyConversationLanguage(authoredInstructions,language){
