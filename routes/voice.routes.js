@@ -1,4 +1,5 @@
 import {createFlashcardCacheOnly} from '../lib/flashcard-cache-only.js';
+import {createHash} from 'node:crypto';
 import {qaDrain} from '../lib/qa-drain.js';
 import express from "express";
 import { pool } from "../lib/db.js";
@@ -803,10 +804,11 @@ router.post("/flashcard-cache-only", express.json({limit:"12kb"}), async(req,res
   res.setHeader("X-Flashcard-Cache-Only","1");
   res.setHeader("X-Voice-Provider-Event","0");
   if(!result)return res.status(404).json({ok:false,error:"cache_miss"});
+  if(result.providerRequestId){res.setHeader("X-Voice-Request-Id",result.providerRequestId);res.setHeader("X-Voice-Model",result.model||"");res.setHeader("X-Voice-Characters",String(result.characters||0));if(result.cost!==null&&result.cost!==undefined)res.setHeader("X-Voice-Estimated-Cost-Usd",String(result.cost));}
   res.setHeader("Location",result.url);return res.status(303).end();
  }catch(e){return res.status(e.status||503).json({ok:false,error:e.code||"cache_unavailable"});}
 });
-router.post("/stream-cache", express.json({ limit: "1mb" }), async (req, res) => {
+async function streamCache(req,res) {
   try {
     if (!process.env.ELEVENLABS_API_KEY) {
       throw new Error("missing_elevenlabs_api_key");
@@ -814,6 +816,7 @@ router.post("/stream-cache", express.json({ limit: "1mb" }), async (req, res) =>
 
     const textId = String(req.body?.text_id || "").trim();
     const textType = String(req.body?.text_type || "").trim().toLowerCase();
+    if(textType==="ingle_flashcard"&&process.env.INGLE_FLASHCARD_METERING_ENABLED==="true"&&!req.flashcardMetered)return res.status(403).json({ok:false,error:"flashcard_metering_required"});
     const storageType = String(req.body?.storage_type || "cache").trim().toLowerCase();
     const text = normalizeText(req.body?.text);
     const generationInitiator =
@@ -970,8 +973,10 @@ router.post("/stream-cache", express.json({ limit: "1mb" }), async (req, res) =>
         upstream.headers.get("request-id") ||
         upstream.headers.get("x-request-id") ||
         upstream.headers.get("x-elevenlabs-request-id") ||
-        `stream-cache-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        (req.flashcardMetered?"":`stream-cache-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`),
       ).trim();
+
+    if(!providerRequestId){await upstream.body?.cancel();return res.status(502).json({ok:false,error:"provider_receipt_missing"});}
 
     job = {
       jobKey,
@@ -1030,7 +1035,30 @@ router.post("/stream-cache", express.json({ limit: "1mb" }), async (req, res) =>
       res.end();
     }
   }
+}
+
+router.post("/stream-cache", express.json({limit:"1mb"}), streamCache);
+router.post("/flashcard-metered-prepare",express.json({limit:"12kb"}),async(req,res)=>{
+ res.setHeader("Cache-Control","private, no-store");
+ try{
+  if(process.env.INGLE_FLASHCARD_METERING_ENABLED!=="true")return res.status(404).json({ok:false,error:"not_found"});
+  const {attempt_id,...input}=req.body||{};
+  if(typeof attempt_id!=="string"||!/^[a-f0-9-]{36}$/i.test(attempt_id))return res.status(400).json({ok:false,error:"invalid_attempt"});
+  const result=await flashcardCacheOnly({authorization:req.get("Authorization"),origin:req.get("Origin"),fetchSite:req.get("sec-fetch-site"),body:input});
+  res.setHeader("X-Flashcard-Metered-Prepare","1");
+  if(result){res.setHeader("X-Voice-Provider-Event","0");res.setHeader("Location",result.url);return res.status(303).end();}
+  const {text_id,text,accent,member_id}=input;
+  const resourceKey=createHash("sha256").update(JSON.stringify(["ingle-flashcard-audio-v1",member_id,text,accent])).digest("hex");
+  // Claim the exact canonical wallet dispatch in the shared QA database once,
+  // before calling any provider. Retries after a crash cannot generate again.
+  const claim=await pool.query("UPDATE public.fluently_flashcard_audio_turns SET asset_dispatch_claimed=true,updated_at=now() WHERE current_database()='ingle_qa_db' AND id=$1 AND member_id=$2 AND client_key='ingle' AND resource_key=$3 AND state='dispatched' AND held_minutes=0.10 AND hold_expires_at>now() AND asset_dispatch_claimed=false RETURNING id",[attempt_id,member_id,resourceKey]);
+  if(!claim.rowCount)return res.status(409).json({ok:false,error:"flashcard_dispatch_not_authorised"});
+  req.flashcardMetered=true;req.body={text_id,text,text_type:"ingle_flashcard",storage_type:"cache",practice_language:"en",accent,generation_initiator:"hear",metadata:{source_app:"ingle",source_surface:"flashcards"}};
+  return streamCache(req,res);
+ }catch(e){return res.status(e.status||503).json({ok:false,error:e.code||"flashcard_prepare_unavailable"});}
 });
+
+
 
 // ----------------------------------------------------------
 // Playback
