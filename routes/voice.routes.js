@@ -1,3 +1,4 @@
+import {createFlashcardCacheOnly} from '../lib/flashcard-cache-only.js';
 import {qaDrain} from '../lib/qa-drain.js';
 import express from "express";
 import { pool } from "../lib/db.js";
@@ -793,6 +794,18 @@ router.post("/stream", express.json({ limit: "1mb" }), async (req, res) => {
 // ----------------------------------------------------------
 // Stream + persist
 // ----------------------------------------------------------
+// Separate endpoint: an older deployment returns 404, never a provider call.
+const flashcardCacheOnly=createFlashcardCacheOnly({pool,resolveVoice:resolveRuntimeVoiceProfile,normalizeText,hashText,findExistingAsset});
+router.post("/flashcard-cache-only", express.json({limit:"12kb"}), async(req,res)=>{
+ res.setHeader("Cache-Control","private, no-store");
+ try{
+  const result=await flashcardCacheOnly({authorization:req.get("Authorization"),origin:req.get("Origin"),fetchSite:req.get("sec-fetch-site"),body:req.body});
+  res.setHeader("X-Flashcard-Cache-Only","1");
+  res.setHeader("X-Voice-Provider-Event","0");
+  if(!result)return res.status(404).json({ok:false,error:"cache_miss"});
+  res.setHeader("Location",result.url);return res.status(303).end();
+ }catch(e){return res.status(e.status||503).json({ok:false,error:e.code||"cache_unavailable"});}
+});
 router.post("/stream-cache", express.json({ limit: "1mb" }), async (req, res) => {
   try {
     if (!process.env.ELEVENLABS_API_KEY) {
@@ -1185,3 +1198,4 @@ router.post("/render", express.json({ limit: "1mb" }), async (req, res) => {
 });
 
 export default router;
+
