@@ -5,3 +5,9 @@ voice-curator-v1.html
 node_modules
 .env
 .DS_Store
+
+# Local/runtime environment files are never source. Keep only the empty template.
+.env
+.env.*
+.envy
+!.env.example
