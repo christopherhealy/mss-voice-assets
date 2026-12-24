@@ -939,6 +939,7 @@ async function streamCache(req,res) {
 
     const characterCount = text.length;
     const estimatedCostUsd = estimateElevenLabsStreamCost(characterCount);
+    if(req.flashcardMetered&&(!Number.isFinite(estimatedCostUsd)||estimatedCostUsd<=0||estimatedCostUsd>0.20||modelId!=="eleven_flash_v2_5"))return res.status(503).json({ok:false,error:"flashcard_audio_qa_cost_unverified"});
     const startedAt = Date.now();
 
     const upstream = await fetch(
@@ -1048,6 +1049,7 @@ router.post("/flashcard-metered-prepare",express.json({limit:"12kb"}),async(req,
   res.setHeader("X-Flashcard-Metered-Prepare","1");
   if(result){res.setHeader("X-Voice-Provider-Event","0");res.setHeader("Location",result.url);return res.status(303).end();}
   const {text_id,text,accent,member_id}=input;
+  if(Buffer.byteLength(text,"utf8")>200)return res.status(400).json({ok:false,error:"flashcard_audio_qa_text_limit"});
   const resourceKey=createHash("sha256").update(JSON.stringify(["ingle-flashcard-audio-v1",member_id,text,accent])).digest("hex");
   // Claim the exact canonical wallet dispatch in the shared QA database once,
   // before calling any provider. Retries after a crash cannot generate again.
