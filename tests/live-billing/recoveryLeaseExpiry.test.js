@@ -1,10 +1,14 @@
-import "dotenv/config";
+
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 
 import { pool } from "../../lib/db.js";
+import {after} from 'node:test';
+import {createLiveBillingFixture} from '../helpers/live-billing-fixture.mjs';
+const localFixture=await createLiveBillingFixture({after:fn=>after(async()=>{await pool.end();await fn();})});
+Object.assign(pool.options,localFixture.config,{connectionString:undefined,ssl:false});
 import { recordLiveLifecycleEvent } from "../../conversation/ingleLiveEventJournal.js";
 import { runLiveRecoveryBatch } from "../../conversation/ingleLiveRecoveryWorker.js";
 

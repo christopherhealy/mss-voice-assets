@@ -8,16 +8,16 @@ import {createVoiceStudioJournal} from '../../lib/voice-studio-journal.js';
 import {upsertVoiceAsset} from '../../lib/upsertVoiceAsset.js';
 import {HOST_TEXT,TIZIANA_ID} from '../../lib/generateSpeech.heygen.js';
 import {cacheIdentity} from '../../routes/voice-studio-audio.js';
-const socket=process.env.VOICE_STUDIO_JOURNAL_TEST_SOCKET;
-test('isolated PostgreSQL journal SQL, conflict locking and cross-process recovery',{skip:!socket},async()=>{
- assert.match(socket,/^\/private\/tmp\/voiceassets-journal-pg264\.[A-Za-z0-9_-]+$/);
- const stat=lstatSync(socket);assert.ok(stat.isDirectory()&&!stat.isSymbolicLink());assert.equal(stat.uid,process.getuid());assert.equal(stat.mode&0o077,0);assert.equal(realpathSync(socket),socket);
+import fixtureHelpers from '../helpers/disposable-postgres.cjs';
+test('isolated PostgreSQL journal SQL, conflict locking and cross-process recovery',{skip:process.env.VOICE_STUDIO_JOURNAL_PG_TEST!=='1'},async t=>{
+ const fixture=await fixtureHelpers.createDisposablePostgres(t,{user:'studio_test',port:56364});const socket=fixture.socket;fixture.verifyRoot();
+ const stat=lstatSync(socket);assert.ok(stat.isDirectory()&&!stat.isSymbolicLink());assert.equal(stat.uid,process.getuid());assert.equal(stat.mode&0o077,0);assert.equal(realpathSync(socket),fixture.physicalRoot+'/socket');
  const config={host:socket,port:56364,database:'ingle_qa_db',user:'studio_test',connectionTimeoutMillis:5000,options:'-c statement_timeout=5000 -c lock_timeout=3000'};
  const pool=new pg.Pool(config);let a,b;
  const profile={id:17,approved:true,provider:'heygen',actor:'julie',voice:'tiziana',language:'it',voiceId:TIZIANA_ID,engine:'elevenlabs',model:'eleven_multilingual_v2',version:1,settings:{speed:1}};
  const key=cacheIdentity(HOST_TEXT,profile),encryptionKey=Buffer.alloc(32,7),keyId='synthetic-test-key-v1';
  const journal=db=>createVoiceStudioJournal({db,encryptionKey,keyId,profile});
- const claim=j=>j.claim(key,{application:'voice-studio',status:'dispatching'});
+ const claim=async j=>{const created=await j.claim(key,{application:'voice-studio',status:'pending'});if(created){await j.accountingDelivery(key,'claim','confirmed');await j.markDispatching(key);}return created;};
  try {
   // Synthetic fixture schema only, inside an expendable database. Not an application migration.
   await pool.query(`CREATE TABLE voice_profiles(id bigint PRIMARY KEY,voice_code text,provider text,language text,is_active boolean);
@@ -47,7 +47,7 @@ test('isolated PostgreSQL journal SQL, conflict locking and cross-process recove
     const pool=new pg.Pool(${JSON.stringify(config)});
     try{const j=createVoiceStudioJournal({db:pool,encryptionKey:Buffer.alloc(32,7),keyId:${JSON.stringify(keyId)},profile:${JSON.stringify(profile)}});
     const old=await j.get(${JSON.stringify(key)});if(old.status!=='generated'||old.recovery.requestId!=='test-request')throw Error();
-    if(await j.claim(${JSON.stringify(key)},{application:'voice-studio',status:'dispatching'}))throw Error();
+    if(await j.claim(${JSON.stringify(key)},{application:'voice-studio',status:'pending'}))throw Error();
     if(!await j.claimRecovery(${JSON.stringify(key)}))throw Error();
     await j.markDownloaded(${JSON.stringify(key)},Buffer.from('ID3 synthetic'));await j.markStored(${JSON.stringify(key)});
     console.log('restart recovery passed');}finally{await pool.end();}`;
